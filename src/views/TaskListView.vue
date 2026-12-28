@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import TaskItem from '@/components/TaskItem.vue'
 import { useTaskStore } from '@/stores/task'
+import BaseButton from '@/components/BaseButton.vue'
+import BaseInput from '@/components/BaseInput.vue'
 
 const store = useTaskStore()
 const title = ref('')
@@ -23,12 +25,12 @@ function submit() {
 <template>
   <h1>Tasks</h1>
   <form @submit.prevent="submit">
-    <input v-model="title" placeholder="New task" />
-    <button>Add</button>
+    <BaseInput v-model="title" placeholder="New task" />
+    <BaseButton>Add</BaseButton>
   </form>
-  <button v-for="option in filters" :key="option" :disabled="filter === option" @click="filter = option">
+  <BaseButton v-for="option in filters" :key="option" :disabled="filter === option" @click="filter = option">
     {{ option }}
-  </button>
+  </BaseButton>
   <ul>
     <TaskItem v-for="task in visibleTasks" :key="task.id" :task="task" @toggle="store.toggle(task.id)"
       @remove="store.remove(task.id)" />

@@ -4,11 +4,14 @@ import TaskItem from '@/components/TaskItem.vue'
 import { useTaskStore } from '@/stores/task'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseInput from '@/components/BaseInput.vue'
+import TaskEditModal from '@/components/TaskEditModal.vue'
 
 const store = useTaskStore()
 const title = ref('')
 const filters = ['all', 'active', 'done'] as const
 const filter = ref<(typeof filters)[number]>('all')
+const editingId = ref<string | null>(null)
+const editingTask = computed(() => store.tasks.find((t) => t.id === editingId.value))
 
 const visibleTasks = computed(() =>
   store.tasks.filter(
@@ -24,15 +27,45 @@ function submit() {
 
 <template>
   <h1>Tasks</h1>
-  <form @submit.prevent="submit">
+  <form class="add" @submit.prevent="submit">
     <BaseInput v-model="title" placeholder="New task" />
     <BaseButton>Add</BaseButton>
   </form>
-  <BaseButton v-for="option in filters" :key="option" :disabled="filter === option" @click="filter = option">
-    {{ option }}
-  </BaseButton>
+  <div class="filters">
+    <BaseButton v-for="option in filters" :key="option" :aria-pressed="filter === option" @click="filter = option">
+      {{ option }}
+    </BaseButton>
+  </div>
   <ul>
     <TaskItem v-for="task in visibleTasks" :key="task.id" :task="task" @toggle="store.toggle(task.id)"
-      @remove="store.remove(task.id)" />
+      @remove="store.remove(task.id)" @edit="editingId = task.id" />
   </ul>
+  <TaskEditModal v-if="editingTask" :task="editingTask" @close="editingId = null" />
 </template>
+
+<style scoped>
+.add,
+.filters {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.add .input {
+  flex: 1;
+}
+
+.filters .btn {
+  text-transform: capitalize;
+}
+
+.filters .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+</style>

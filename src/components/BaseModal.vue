@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 
-defineEmits<{ confirm: []; cancel: [] }>()
+defineEmits<{ close: [] }>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" @cancel.prevent="$emit('cancel')">
+  <dialog ref="dialog" class="modal" @cancel.prevent="$emit('close')">
     <slot />
-    <button type="button" @click="$emit('cancel')">Cancel</button>
-    <button type="button" @click="$emit('confirm')">Confirm</button>
   </dialog>
 </template>
+
+<style scoped>
+.modal {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.modal::backdrop { background: rgb(0 0 0 / 0.6); }
+</style>

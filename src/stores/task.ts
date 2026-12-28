@@ -32,15 +32,14 @@ export const useTaskStore = defineStore("tasks", () => {
 
   const update = (
     id: string,
-    changes: Partial<Pick<I_Task, "title" | "done" | "projectId" | "dueDate">>,
+    changes: Partial<
+      Pick<I_Task, "title" | "status" | "projectId" | "dueDate">
+    >,
   ) =>
     run(async () => {
       const saved = await api.update(id, changes);
       tasks.value = tasks.value.map((t) => (t.id === id ? saved : t));
     });
-
-  const toggle = (id: string) =>
-    update(id, { done: !tasks.value.find((t) => t.id === id)?.done });
 
   const remove = (id: string) =>
     run(async () => {
@@ -48,5 +47,5 @@ export const useTaskStore = defineStore("tasks", () => {
       tasks.value = tasks.value.filter((t) => t.id !== id);
     });
 
-  return { tasks, error, loading, load, add, update, toggle, remove }
+  return { tasks, error, loading, load, add, update, remove };
 });

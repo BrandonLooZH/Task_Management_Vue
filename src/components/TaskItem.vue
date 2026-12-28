@@ -3,12 +3,14 @@ import { type I_Task } from '@/types/task.models';
 import BaseButton from './BaseButton.vue';
 import { computed } from 'vue'
 
-const props = defineProps<{ task: I_Task; projectName?: string }>()
-defineEmits<{ toggle: []; remove: [], edit: [] }>()
+const props = defineProps<{ task: I_Task; projectName?: string; statuses: string[] }>()
+defineEmits<{ status: [value: number]; remove: []; edit: [] }>()
+
+const isDone = computed(() => props.task.status === props.statuses.length - 1)
 
 const isOverdue = computed(() => {
   const today = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local time
-  return !props.task.done && !!props.task.dueDate && props.task.dueDate < today
+  return !props.task.status && !!props.task.dueDate && props.task.dueDate < today
 })
 
 </script>
@@ -32,18 +34,23 @@ li {
   cursor: pointer;
 }
 
-.overdue { color: #ff7a70; font-weight: 600; }
+.overdue {
+  color: #ff7a70;
+  font-weight: 600;
+}
 </style>
 
 <template>
   <li>
-    <input type="checkbox" :checked="task.done" @change="$emit('toggle')" />
-    <button class="title" @click="$emit('edit')" :style="{ textDecoration: task.done ? 'line-through' : 'none' }">
+    <select :value="task.status" @change="$emit('status', Number(($event.target as HTMLSelectElement).value))">
+      <option v-for="(label, i) in statuses" :key="i" :value="i">{{ label }}</option>
+    </select> <button class="title" @click="$emit('edit')"
+      :style="{ textDecoration: task.status ? 'line-through' : 'none' }">
       {{ task.title }}
     </button>
     <small v-if="projectName">{{ projectName }}</small>
-    <small v-if="task.dueDate" :class="{ overdue: isOverdue }">
-      {{ isOverdue ? 'Overdue' : 'Due' }} {{ task.dueDate }}
+    <small v-if="task.dueDate" :class="{ overdue: isDone }">
+      {{ isDone ? 'Overdue' : 'Due' }} {{ task.dueDate }}
     </small>
     <BaseButton @click="$emit('remove')">Delete</BaseButton>
   </li>

@@ -6,6 +6,8 @@ import BaseButton from '@/components/BaseButton.vue'
 import BaseInput from '@/components/BaseInput.vue'
 import TaskEditModal from '@/components/TaskEditModal.vue'
 import { useProjectStore } from '@/stores/project'
+import { statusesFor } from '@/utils/status'
+import { useRoute, useRouter } from 'vue-router'
 
 const store = useTaskStore()
 store.load()
@@ -19,17 +21,24 @@ const editingTask = computed(() => store.tasks.find((t) => t.id === editingId.va
 const projectStore = useProjectStore()
 projectStore.load()
 
-const projectFilter = ref('')
+const route = useRoute()
+const router = useRouter()
+
+const projectFilter = computed({
+  get: () => (typeof route.query.project === 'string' ? route.query.project : ''),
+  set: (id: string) => router.replace({ query: id ? { project: id } : {} }),
+})
 
 const visibleTasks = computed(() =>
-  store.tasks.filter(
-    (task) =>
-      (filter.value === 'all' || task.done === (filter.value === 'done')) &&
-      (!projectFilter.value || task.projectId === projectFilter.value),
-  ),
+  store.tasks.filter((task) => {
+    const done = task.status === statusesFor(projectStore.projects, task.projectId).length - 1
+    return (filter.value === 'all' || done === (filter.value === 'done')) &&
+      (!projectFilter.value || task.projectId === projectFilter.value)
+  }),
 )
 
 function submit() {
+  console.log('submit', JSON.stringify(title.value))
   store.add(title.value)
   title.value = ''
 }
@@ -84,7 +93,8 @@ ul {
   <p v-else-if="!visibleTasks.length && !store.error">No tasks to show.</p>
   <ul v-else>
     <TaskItem v-for="task in visibleTasks" :key="task.id" :task="task"
-      :project-name="projectStore.projects.find((p) => p.id === task.projectId)?.name" @toggle="store.toggle(task.id)"
+      :project-name="projectStore.projects.find((p) => p.id === task.projectId)?.name"
+      :statuses="statusesFor(projectStore.projects, task.projectId)" @status="store.update(task.id, { status: $event })"
       @remove="store.remove(task.id)" @edit="editingId = task.id" />
   </ul>
   <TaskEditModal v-if="editingTask" :task="editingTask" @close="editingId = null" />

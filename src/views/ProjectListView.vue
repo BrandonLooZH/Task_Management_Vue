@@ -5,6 +5,7 @@ import BaseInput from '@/components/BaseInput.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { type I_Project } from '@/api/project'
 import { useProjectStore } from '@/stores/project'
+import { DEFAULT_STATUSES } from '@/utils/status'
 
 const store = useProjectStore()
 store.load()
@@ -14,6 +15,7 @@ const editingId = ref<string>()
 const name = ref('')
 const description = ref('')
 const dueDate = ref('')
+const statusText = ref('')
 
 function edit(project?: I_Project) {
   store.error = ''
@@ -22,6 +24,7 @@ function edit(project?: I_Project) {
   description.value = project?.description ?? ''
   dueDate.value = project?.dueDate ?? ''
   open.value = true
+  statusText.value = (project?.statuses ?? DEFAULT_STATUSES).join(', ')
 }
 
 async function save() {
@@ -30,6 +33,7 @@ async function save() {
     name: name.value,
     description: description.value || null,
     dueDate: dueDate.value || null,
+    statuses: statusText.value.split(',').map((s) => s.trim()).filter(Boolean),
   }
   if (await store.save(data, editingId.value)) open.value = false
 }
@@ -46,7 +50,9 @@ function remove(project: I_Project) {
 
   <ul>
     <li v-for="project in store.projects" :key="project.id">
-      <strong>{{ project.name }}</strong> {{ project.dueDate }}
+      <RouterLink :to="{ path: '/task', query: { project: project.id } }">
+        <strong>{{ project.name }}</strong>
+      </RouterLink> {{ project.dueDate }}
       <p>{{ project.description }}</p>
       <BaseButton @click="edit(project)">Edit</BaseButton>
       <BaseButton @click="remove(project)">Delete</BaseButton>
@@ -56,9 +62,18 @@ function remove(project: I_Project) {
   <BaseModal v-if="open" @close="open = false">
     <form @submit.prevent="save">
       <p v-if="store.error" role="alert">{{ store.error }}</p>
-      <p><BaseInput v-model="name" placeholder="Name" /></p>
-      <p><BaseInput v-model="description" placeholder="Description" /></p>
-      <p><BaseInput v-model="dueDate" type="date" /></p>
+      <p>
+        <BaseInput v-model="name" placeholder="Name" />
+      </p>
+      <p>
+        <BaseInput v-model="description" placeholder="Description" />
+      </p>
+      <p>
+        <BaseInput v-model="dueDate" type="date" />
+      </p>
+      <p>
+        <BaseInput v-model="statusText" placeholder="Statuses, comma separated" />
+      </p>
       <BaseButton>Save</BaseButton>
       <BaseButton type="button" @click="open = false">Cancel</BaseButton>
     </form>

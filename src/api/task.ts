@@ -15,7 +15,7 @@ export const api = {
   list: () => request<I_Task[]>(),
   add: (title: string) =>
     request<I_Task>('', { method: 'POST', body: JSON.stringify({ title }) }),
-  update: (id: string, changes: Partial<Pick<I_Task, 'title' | 'done' | 'projectId' | 'dueDate'>>) =>
+  update: (id: string, changes: Partial<Pick<I_Task, 'title' | 'status' | 'projectId' | 'dueDate'>>) =>
     request<I_Task>(`/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
   remove: (id: string) => request<void>(`/${id}`, { method: 'DELETE' }),
 }

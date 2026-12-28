@@ -1,51 +1,52 @@
-import { ref, watch } from "vue";
+import { ref } from "vue";
 import { defineStore } from "pinia";
+import { api } from "@/api/task";
 import type { I_Task } from "@/types/task.models";
 
 export const useTaskStore = defineStore("tasks", () => {
-  const tasks = ref<I_Task[]>(load());
+  const tasks = ref<I_Task[]>([]);
+  const error = ref("");
+  const loading = ref(false);
 
-  watch(
-    tasks,
-    (value) => localStorage.setItem("tasks", JSON.stringify(value)),
-    {
-      deep: true,
-    },
-  );
-
-  function add(title: string) {
-    const clean = title.trim();
-    if (!clean) return;
-    tasks.value.push({
-      id: crypto.randomUUID(),
-      title: clean,
-      done: false,
-      createdAt: new Date().toISOString(),
-    });
-  }
-  function update(
-    id: string,
-    changes: Partial<Pick<I_Task, "title" | "done">>,
-  ) {
-    const task = tasks.value.find((t) => t.id === id);
-    if (task) Object.assign(task, changes);
-  }
-  function toggle(id: string) {
-    const task = tasks.value.find((t) => t.id === id);
-    if (task) task.done = !task.done;
-  }
-  function remove(id: string) {
-    tasks.value = tasks.value.filter((t) => t.id !== id);
-  }
-
-  function load(): I_Task[] {
+  async function run(action: () => Promise<void>) {
+    error.value = "";
     try {
-      const data = JSON.parse(localStorage.getItem("tasks") ?? "[]");
-      return Array.isArray(data) ? data : [];
+      await action();
     } catch {
-      return [];
+      error.value = "Something went wrong. Check the server and try again.";
     }
   }
 
-  return { tasks, add, update, toggle, remove };
+  const load = async () => {
+    loading.value = true;
+    await run(async () => {
+      tasks.value = await api.list();
+    });
+    loading.value = false;
+  };
+
+  const add = (title: string) =>
+    run(async () => {
+      if (title.trim()) tasks.value.push(await api.add(title.trim()));
+    });
+
+  const update = (
+    id: string,
+    changes: Partial<Pick<I_Task, "title" | "done" | "projectId" | "dueDate">>,
+  ) =>
+    run(async () => {
+      const saved = await api.update(id, changes);
+      tasks.value = tasks.value.map((t) => (t.id === id ? saved : t));
+    });
+
+  const toggle = (id: string) =>
+    update(id, { done: !tasks.value.find((t) => t.id === id)?.done });
+
+  const remove = (id: string) =>
+    run(async () => {
+      await api.remove(id);
+      tasks.value = tasks.value.filter((t) => t.id !== id);
+    });
+
+  return { tasks, error, loading, load, add, update, toggle, remove }
 });

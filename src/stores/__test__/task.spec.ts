@@ -1,51 +1,42 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { createPinia, setActivePinia } from "pinia";
-import { useTaskStore } from "../task";
-import { nextTick } from "vue";
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { api } from '@/api/task'
+import { useTaskStore } from '../task'
 
-describe("task store", () => {
+vi.mock('@/api/tasks', () => ({
+  api: { list: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}))
+
+const task = { id: '1', title: 'Learn Vue', done: false, createdAt: '' }
+
+describe('task store', () => {
   beforeEach(() => {
-    localStorage.clear();
-    setActivePinia(createPinia());
-  });
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+  })
 
-  it("adds a task with a trimmed title", () => {
-    const store = useTaskStore();
-    store.add("  Learn Vue  ");
-    expect(store.tasks[0]).toMatchObject({ title: "Learn Vue", done: false });
-  });
+  it('loads, toggles and removes through the API', async () => {
+    vi.mocked(api.list).mockResolvedValue([{ ...task }])
+    vi.mocked(api.update).mockResolvedValue({ ...task, done: true })
+    const store = useTaskStore()
 
-  it("rejects a blank title", () => {
-    const store = useTaskStore();
-    store.add("   ");
-    expect(store.tasks).toHaveLength(0);
-  });
+    await store.load()
+    await store.toggle('1')
+    expect(store.tasks[0]?.done).toBe(true)
 
-  it("toggles, updates and removes a task", () => {
-    const store = useTaskStore();
-    store.add("Learn Vue");
-    const id = store.tasks[0]!.id;
+    await store.remove('1')
+    expect(store.tasks).toEqual([])
+  })
 
-    store.toggle(id);
-    expect(store.tasks[0]!.done).toBe(true);
+  it('does not send a blank title', async () => {
+    await useTaskStore().add('   ')
+    expect(api.add).not.toHaveBeenCalled()
+  })
 
-    store.update(id, { title: "Learn Pinia" });
-    expect(store.tasks[0]!.title).toBe("Learn Pinia");
-
-    store.remove(id);
-    expect(store.tasks).toHaveLength(0);
-  });
-
-  it("keeps tasks after a reload", async () => {
-    useTaskStore().add("Learn Vue");
-    await nextTick();
-
-    setActivePinia(createPinia()); // like refreshing the page
-    expect(useTaskStore().tasks[0]?.title).toBe("Learn Vue");
-  });
-
-  it("starts empty when saved data is broken", () => {
-    localStorage.setItem("tasks", "{oops");
-    expect(useTaskStore().tasks).toEqual([]);
-  });
-});
+  it('shows an error when the server is down', async () => {
+    vi.mocked(api.list).mockRejectedValue(new Error('offline'))
+    const store = useTaskStore()
+    await store.load()
+    expect(store.error).not.toBe('')
+  })
+})

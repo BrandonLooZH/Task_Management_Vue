@@ -5,6 +5,7 @@ import BaseInput from '@/components/BaseInput.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { useTaskStore } from '@/stores/task'
 import type { I_Task } from '@/types/task.models'
+import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{ task: I_Task }>()
 const emit = defineEmits<{ close: [] }>()
@@ -13,9 +14,17 @@ const store = useTaskStore()
 const title = ref(props.task.title)
 const confirming = ref(false)
 
+const projectStore = useProjectStore()
+const projectId = ref(props.task.projectId ?? '')
+const dueDate = ref(props.task.dueDate ?? '')
+
 function save() {
   if (!title.value.trim()) return
-  store.update(props.task.id, { title: title.value.trim() })
+  store.update(props.task.id, {
+    title: title.value.trim(),
+    projectId: projectId.value || null,
+    dueDate: dueDate.value || null,
+  })
   emit('close')
 }
 
@@ -33,7 +42,17 @@ function remove() {
       <BaseButton @click="remove">Delete</BaseButton>
     </div>
     <form v-else @submit.prevent="save">
-      <p><BaseInput v-model="title" /></p>
+      <p>
+        <select v-model="projectId">
+          <option value="">No project</option>
+          <option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+            {{ p.name }}
+          </option>
+        </select>
+      </p>
+      <p>
+        <BaseInput v-model="dueDate" type="date" />
+      </p>
       <BaseButton>Save</BaseButton>
       <BaseButton type="button" @click="emit('close')">Cancel</BaseButton>
       <BaseButton type="button" @click="confirming = true">Delete</BaseButton>

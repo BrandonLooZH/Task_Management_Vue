@@ -58,16 +58,6 @@ function remove() {
         <BaseInput v-model="title" />
       </label>
 
-      <!-- <label>
-        <span>Project</span>
-        <select v-model="projectId">
-          <option value="">No project</option>
-          <option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
-            {{ p.name }}
-          </option>
-        </select>
-      </label> -->
-
       <label>
         <span>Status</span>
         <select v-model="status">

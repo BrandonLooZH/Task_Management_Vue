@@ -4,7 +4,7 @@ import BaseButton from '@/components/BaseButton.vue'
 import BaseInput from '@/components/BaseInput.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { useTaskStore } from '@/stores/task'
-import type { I_Task } from '@/types/task.models'
+import type { I_Task } from '@/api/task'
 import { useProjectStore } from '@/stores/project'
 import { statusesFor } from '@/utils/status'
 

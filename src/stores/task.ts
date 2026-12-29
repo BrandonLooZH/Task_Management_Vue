@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
 import { api } from "@/api/task";
-import type { I_Task } from "@/types/task.models";
+import { type I_Task, type TaskChanges } from "@/api/task";
 
 export const useTaskStore = defineStore("tasks", () => {
   const tasks = ref<I_Task[]>([]);
@@ -30,12 +30,7 @@ export const useTaskStore = defineStore("tasks", () => {
       if (title.trim()) tasks.value.push(await api.add(title.trim()));
     });
 
-  const update = (
-    id: string,
-    changes: Partial<
-      Pick<I_Task, "title" | "status" | "projectId" | "dueDate">
-    >,
-  ) =>
+  const update = (id: string, changes: TaskChanges) =>
     run(async () => {
       const saved = await api.update(id, changes);
       tasks.value = tasks.value.map((t) => (t.id === id ? saved : t));

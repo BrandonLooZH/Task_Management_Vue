@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type I_Task } from '@/types/task.models';
+import { type I_Task } from '@/api/task';
 import BaseButton from './BaseButton.vue';
 import { computed } from 'vue'
 

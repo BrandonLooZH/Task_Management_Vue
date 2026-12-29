@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import TaskItem from '@/components/TaskItem.vue'
 import { useTaskStore } from '@/stores/task'
-import BaseButton from '@/components/BaseButton.vue'
-import BaseInput from '@/components/BaseInput.vue'
+// import BaseButton from '@/components/BaseButton.vue'
+// import BaseInput from '@/components/BaseInput.vue'
 import TaskEditModal from '@/components/TaskEditModal.vue'
 import { useProjectStore } from '@/stores/project'
 import { statusesFor } from '@/utils/status'
@@ -30,72 +30,182 @@ const projectFilter = computed({
 })
 
 const visibleTasks = computed(() =>
-  store.tasks.filter((task) => {
-    const done = task.status === statusesFor(projectStore.projects, task.projectId).length - 1
-    return (filter.value === 'all' || done === (filter.value === 'done')) &&
-      (!projectFilter.value || task.projectId === projectFilter.value)
-  }),
+  store.tasks.filter((t) => !projectFilter.value || t.projectId === projectFilter.value),
 )
 
+const statusName = (task: (typeof store.tasks)[number]) => {
+  const statuses = statusesFor(projectStore.projects, task.projectId)
+  return statuses[task.status] ?? statuses[statuses.length - 1]
+}
+
+const draggingId = ref<string | null>(null)
+const draggingTask = computed(() => store.tasks.find((t) => t.id === draggingId.value))
+
+const columns = computed(() => {
+  const ids = projectFilter.value
+    ? [projectFilter.value]
+    : [undefined, ...projectStore.projects.map((p) => p.id)]
+  const names = new Set(ids.flatMap((id) => statusesFor(projectStore.projects, id)))
+
+  return [...names].map((name) => ({
+    name,
+    tasks: visibleTasks.value.filter((t) => statusName(t) === name),
+  }))
+})
+
+const findProject = (id?: string | null) =>
+  projectStore.projects.find((p) => p.id === id)
+
+const drafts = ref<Record<string, string>>({})
+
+const statusIndex = (name: string) =>
+  statusesFor(projectStore.projects, projectFilter.value || undefined).indexOf(name)
+
+function addCard(name: string) {
+  store.add(drafts.value[name] ?? '', {
+    projectId: projectFilter.value || null,
+    status: statusIndex(name),
+  })
+  drafts.value[name] = ''
+}
+
+// only allow statuses that the dragged task's project has
+function canDrop(name: string) {
+  const task = draggingTask.value
+  return !!task && statusName(task) !== name &&
+    statusesFor(projectStore.projects, task.projectId).includes(name)
+}
+
+function dragStart(event: DragEvent, id: string) {
+  draggingId.value = id
+  event.dataTransfer?.setData('text/plain', id) // Firefox needs this
+}
+
+function dragOver(event: DragEvent, name: string) {
+  if (canDrop(name)) event.preventDefault() // this permits the drop
+}
+
+function drop(name: string) {
+  const task = draggingTask.value
+  if (task && canDrop(name)) {
+    const status = statusesFor(projectStore.projects, task.projectId).indexOf(name)
+    store.update(task.id, { status })
+  }
+  draggingId.value = null
+}
+
 function submit() {
-  console.log('submit', JSON.stringify(title.value))
   store.add(title.value)
   title.value = ''
 }
 </script>
 
+<template>
+  <div class="page">
+    <h1>{{ findProject(projectFilter)?.name ?? 'All tasks' }}</h1>
+    <p v-if="store.error" role="alert">{{ store.error }}</p>
+    <p v-if="store.loading && !store.tasks.length">Loading tasks…</p>
+
+    <div v-else class="board">
+      <section v-for="(column, i) in columns" :key="column.name" class="column"
+        :class="{ target: canDrop(column.name) }" :style="{ '--hue': (270 + i * 80) % 360 }"
+        @dragover="dragOver($event, column.name)" @drop.prevent="drop(column.name)">
+        <header>
+          <h2>{{ column.name }}</h2>
+          <span>{{ column.tasks.length }}</span>
+        </header>
+
+        <ul v-if="column.tasks.length">
+          <TaskItem v-for="task in column.tasks" :key="task.id" :task="task"
+            :project-name="findProject(task.projectId)?.name"
+            :statuses="statusesFor(projectStore.projects, task.projectId)" draggable="true"
+            @dragstart="dragStart($event, task.id)" @dragend="draggingId = null" @remove="store.remove(task.id)"
+            @edit="editingId = task.id" />
+        </ul>
+
+        <form v-if="statusIndex(column.name) >= 0" @submit.prevent="addCard(column.name)">
+          <input v-model="drafts[column.name]" placeholder="+ Add a card"
+            :aria-label="`Add a card to ${column.name}`" />
+        </form>
+      </section>
+    </div>
+
+    <TaskEditModal v-if="editingTask" :task="editingTask" @close="editingId = null" />
+  </div>
+</template>
+
 <style scoped>
-.add,
-.filters {
+/* break out of the centered container */
+.page {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: 0 1rem;
+  box-sizing: border-box;
+}
+
+.board {
   display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.column {
+  flex: 0 0 17rem;
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  max-height: calc(100vh - 12rem);
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: hsl(var(--hue) 40% 20%);
+  color: #fff;
 }
 
-.add .input {
-  flex: 1;
+header {
+  display: flex;
+  justify-content: space-between;
 }
 
-.filters .btn {
-  text-transform: capitalize;
-}
-
-.filters .btn[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+h2 {
+  margin: 0;
+  font-size: 1rem;
 }
 
 ul {
   list-style: none;
+  margin: 0;
   padding: 0;
+  overflow-y: auto;
+}
+
+ul :deep(li) {
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #242528;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+input::placeholder {
+  color: #fffb;
+}
+
+.target {
+  outline: 2px dashed #fff8;
+}
+
+ul :deep(li) {
+  cursor: grab;
 }
 </style>
-
-<template>
-  <h1>Tasks</h1>
-  <p v-if="store.error" role="alert">{{ store.error }}</p>
-  <form class="add" @submit.prevent="submit">
-    <BaseInput v-model="title" placeholder="New task" />
-    <BaseButton>Add</BaseButton>
-  </form>
-  <div class="filters">
-    <BaseButton v-for="option in filters" :key="option" :aria-pressed="filter === option" @click="filter = option">
-      {{ option }}
-    </BaseButton>
-    <select v-model="projectFilter">
-      <option value="">All projects</option>
-      <option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
-        {{ p.name }}
-      </option>
-    </select>
-  </div>
-  <p v-if="store.loading && !store.tasks.length">Loading tasks…</p>
-  <p v-else-if="!visibleTasks.length && !store.error">No tasks to show.</p>
-  <ul v-else>
-    <TaskItem v-for="task in visibleTasks" :key="task.id" :task="task"
-      :project-name="projectStore.projects.find((p) => p.id === task.projectId)?.name"
-      :statuses="statusesFor(projectStore.projects, task.projectId)" @status="store.update(task.id, { status: $event })"
-      @remove="store.remove(task.id)" @edit="editingId = task.id" />
-  </ul>
-  <TaskEditModal v-if="editingTask" :task="editingTask" @close="editingId = null" />
-</template>

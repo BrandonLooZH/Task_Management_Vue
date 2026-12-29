@@ -23,8 +23,11 @@ async function request<T>(path = "", options?: RequestInit): Promise<T> {
 
 export const api = {
   list: () => request<I_Task[]>(),
-  add: (title: string) =>
-    request<I_Task>("", { method: "POST", body: JSON.stringify({ title }) }),
+  add: (title: string, changes?: TaskChanges) =>
+    request<I_Task>("", {
+      method: "POST",
+      body: JSON.stringify({ ...changes, title }),
+    }),
   update: (id: string, changes: TaskChanges) =>
     request<I_Task>(`/${id}`, {
       method: "PATCH",

@@ -4,34 +4,68 @@ import BaseButton from './BaseButton.vue';
 import { computed } from 'vue'
 
 const props = defineProps<{ task: I_Task; projectName?: string; statuses: string[] }>()
-defineEmits<{ status: [value: number]; remove: []; edit: [] }>()
+defineEmits<{ remove: []; edit: [] }>()
 
 const isDone = computed(() => props.task.status === props.statuses.length - 1)
 
 const isOverdue = computed(() => {
   const today = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local time
-  return !props.task.status && !!props.task.dueDate && props.task.dueDate < today
+  return !isDone.value && !!props.task.dueDate && props.task.dueDate < today
 })
 
 </script>
 
+<template>
+  <li>
+    <p class="title" :class="{ done: isDone }">{{ task.title }}</p>
+
+    <div v-if="projectName || task.dueDate" class="meta">
+      <span v-if="projectName">{{ projectName }}</span>
+      <span v-if="task.dueDate" :class="{ overdue: isOverdue }">
+        {{ isOverdue ? 'Overdue' : 'Due' }} {{ task.dueDate }}
+      </span>
+    </div>
+
+    <div class="actions">
+      <BaseButton @click="$emit('edit')">Edit</BaseButton>
+      <BaseButton @click="$emit('remove')">Delete</BaseButton>
+    </div>
+  </li>
+</template>
+
 <style scoped>
 li {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .title {
-  flex: 1;
-  text-align: left;
-  background: none;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.actions .btn {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
 }
 
 .overdue {
@@ -39,19 +73,3 @@ li {
   font-weight: 600;
 }
 </style>
-
-<template>
-  <li>
-    <select :value="task.status" @change="$emit('status', Number(($event.target as HTMLSelectElement).value))">
-      <option v-for="(label, i) in statuses" :key="i" :value="i">{{ label }}</option>
-    </select> <button class="title" @click="$emit('edit')"
-      :style="{ textDecoration: task.status ? 'line-through' : 'none' }">
-      {{ task.title }}
-    </button>
-    <small v-if="projectName">{{ projectName }}</small>
-    <small v-if="task.dueDate" :class="{ overdue: isDone }">
-      {{ isDone ? 'Overdue' : 'Due' }} {{ task.dueDate }}
-    </small>
-    <BaseButton @click="$emit('remove')">Delete</BaseButton>
-  </li>
-</template>

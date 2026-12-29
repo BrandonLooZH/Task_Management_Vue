@@ -25,9 +25,9 @@ export const useTaskStore = defineStore("tasks", () => {
     loading.value = false;
   };
 
-  const add = (title: string) =>
+  const add = (title: string, changes?: TaskChanges) =>
     run(async () => {
-      if (title.trim()) tasks.value.push(await api.add(title.trim()));
+      if (title.trim()) tasks.value.push(await api.add(title.trim(), changes));
     });
 
   const update = (id: string, changes: TaskChanges) =>

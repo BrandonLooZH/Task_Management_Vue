@@ -1,7 +1,6 @@
 <template>
   <nav>
-    <RouterLink to="/">Projects</RouterLink> |
-    <RouterLink to="/task">Task</RouterLink>
+    <RouterLink to="/">Projects</RouterLink>
   </nav>
   <RouterView />
 </template>
